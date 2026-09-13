@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AegisLink</title>
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #0b1020;
+            color: #edf2f7;
+        }
+        .wrap {
+            max-width: 1300px;
+            margin: 0 auto;
+            padding: 28px;
+        }
+        .title {
+            font-size: 34px;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+        .subtitle {
+            color: #a0aec0;
+            margin-bottom: 24px;
+        }
+        .flash {
+            background: #12203d;
+            border: 1px solid #274472;
+            padding: 12px 14px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 18px;
+            margin-bottom: 18px;
+        }
+        .card {
+            background: #11182d;
+            border: 1px solid #1f2a44;
+            border-radius: 16px;
+            padding: 18px;
+            box-shadow: 0 10px 35px rgba(0, 0, 0, 0.25);
+        }
+        .card h2 {
+            margin-top: 0;
+            margin-bottom: 14px;
+            font-size: 20px;
+        }
+        .field {
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+            margin-bottom: 12px;
+        }
+        .field label {
+            font-size: 13px;
+            color: #a0aec0;
+        }
+        input, select, textarea, button {
+            border-radius: 10px;
+            border: 1px solid #30405f;
+            background: #0a1224;
+            color: #edf2f7;
+            padding: 11px 12px;
+            font-size: 14px;
+        }
+        textarea {
+            min-height: 120px;
+            resize: vertical;
+        }
+        button {
+            background: #2b6cb0;
+            border: none;
+            cursor: pointer;
+            font-weight: 700;
+        }
+        button:hover {
+            background: #3182ce;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+        th, td {
+            text-align: left;
+            padding: 10px;
+            border-bottom: 1px solid #22314e;
+            font-size: 14px;
+            vertical-align: top;
+        }
+        .mono {
+            font-family: Consolas, Monaco, monospace;
+            font-size: 12px;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        .pill {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 999px;
+            background: #1b2842;
+            color: #cbd5e0;
+            font-size: 12px;
+            margin-right: 6px;
+        }
+        .good {
+            color: #68d391;
+            font-weight: 700;
+        }
+        .bad {
+            color: #fc8181;
+            font-weight: 700;
+        }
+        .wide {
+            display: grid;
+            grid-template-columns: 1.2fr 0.8fr;
+            gap: 18px;
+        }
+        .logbox {
+            max-height: 780px;
+            overflow: auto;
+            background: #0a1224;
+            border-radius: 12px;
+            padding: 10px;
+            border: 1px solid #243550;
+        }
+        .logline {
+            padding: 7px 6px;
+            border-bottom: 1px solid #17243d;
+            font-family: Consolas, Monaco, monospace;
+            font-size: 12px;
+        }
+        .hint {
+            color: #90cdf4;
+            font-size: 12px;
+            margin-top: 6px;
+        }
+        @media (max-width: 1000px) {
+            .grid, .wide {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="wrap">
+        <div class="title">AegisLink</div>
+        <div class="subtitle">Secure messaging demo with selectable signing, key transport, authenticated encryption, and transparent backend logs.</div>
+
+        {% if flash %}
+        <div class="flash">{{ flash }}</div>
+        {% endif %}
+
+        <div class="grid">
+            <div class="card">
+                <h2>Create User</h2>
+                <form action="/users/create" method="post">
+                    <div class="field">
+                        <label>Username</label>
+                        <input type="text" name="username" required>
+                    </div>
+                    <div class="field">
+                        <label>Password</label>
+                        <input type="password" name="password" required>
+                    </div>
+                    <div class="field">
+                        <label>Signing Algorithm</label>
+                        <select name="signing_algo" required>
+                            {% for value, label in signing_algorithms.items() %}
+                                {% if value == 'ML_DSA_65' and not ml_dsa_available %}
+                                <option value="{{ value }}">{{ label }}</option>
+                                {% else %}
+                                <option value="{{ value }}">{{ label }}</option>
+                                {% endif %}
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>Key Transport Algorithm</label>
+                        <select name="exchange_algo" required>
+                            {% for value, label in exchange_algorithms.items() %}
+                            <option value="{{ value }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <button type="submit">Create User</button>
+                    <div class="hint">ML-DSA is wired into the interface and validation layer. This environment does not ship with a PQ signature library, so that option will return a clear error instead of pretending to be secure.</div>
+                </form>
+            </div>
+
+            <div class="card">
+                <h2>Send Message</h2>
+                <form action="/messages/send" method="post">
+                    <div class="field">
+                        <label>Sender</label>
+                        <select name="sender" required>
+                            {% for user in users %}
+                            <option value="{{ user.username }}">{{ user.username }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>Sender Password</label>
+                        <input type="password" name="sender_password" required>
+                    </div>
+                    <div class="field">
+                        <label>Recipient</label>
+                        <select name="recipient" required>
+                            {% for user in users %}
+                            <option value="{{ user.username }}">{{ user.username }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>AEAD Cipher</label>
+                        <select name="cipher_algo" required>
+                            {% for value, label in cipher_algorithms.items() %}
+                            <option value="{{ value }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>Message</label>
+                        <textarea name="message" required></textarea>
+                    </div>
+                    <button type="submit">Encrypt, Sign, and Send</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="grid">
+            <div class="card">
+                <h2>Registered Users</h2>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>User</th>
+                            <th>Signing</th>
+                            <th>Transport</th>
+                            <th>Created</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for user in users %}
+                        <tr>
+                            <td>{{ user.username }}</td>
+                            <td><span class="pill">{{ user.signing_algo }}</span></td>
+                            <td><span class="pill">{{ user.exchange_algo }}</span></td>
+                            <td>{{ user.created_at }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="card">
+                <h2>Open Inbox</h2>
+                <form action="/inbox/open" method="post">
+                    <div class="field">
+                        <label>User</label>
+                        <select name="viewer" required>
+                            {% for user in users %}
+                            <option value="{{ user.username }}" {% if viewer == user.username %}selected{% endif %}>{{ user.username }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>Password</label>
+                        <input type="password" name="viewer_password" required>
+                    </div>
+                    <button type="submit">Decrypt Inbox</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="wide">
+            <div>
+                <div class="card">
+                    <h2>Decrypted Inbox{% if viewer %} for {{ viewer }}{% endif %}</h2>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>From</th>
+                                <th>Algorithms</th>
+                                <th>Verified</th>
+                                <th>Message</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in decrypted_messages %}
+                            <tr>
+                                <td>{{ item.id }}</td>
+                                <td>{{ item.sender }}</td>
+                                <td>
+                                    <div class="pill">{{ item.exchange_algo }}</div>
+                                    <div class="pill">{{ item.signature_algo }}</div>
+                                    <div class="pill">{{ item.cipher_algo }}</div>
+                                </td>
+                                <td>
+                                    {% if item.verified %}
+                                    <span class="good">verified</span>
+                                    {% else %}
+                                    <span class="bad">failed</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ item.plaintext }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="card" style="margin-top: 18px;">
+                    <h2>Stored Message Envelopes{% if viewer %} for {{ viewer }}{% endif %}</h2>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>From</th>
+                                <th>To</th>
+                                <th>Created</th>
+                                <th>Envelope</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in inbox %}
+                            <tr>
+                                <td>{{ row.id }}</td>
+                                <td>{{ row.sender }}</td>
+                                <td>{{ row.recipient }}</td>
+                                <td>{{ row.created_at }}</td>
+                                <td class="mono">{{ row.envelope_json }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>Backend Logs</h2>
+                <div class="logbox">
+                    {% for line in logs %}
+                    <div class="logline">{{ line }}</div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
